@@ -231,9 +231,21 @@ end
 -- Host-generated commands must execute only on the originating local window.
 tern.route.link(function(link: any, cx: SessionContext)
 	local route, q = string.match(link.url, "^tern%-projects://([a-z]+)%?(.*)$")
-	if route ~= "launch" and route ~= "shortcuts" and route ~= "keyboard" and route ~= "keyconfig" then return nil end
+	if route ~= "launch" and route ~= "shortcuts" and route ~= "keyboard" and route ~= "keyconfig" and route ~= "sidebar-follow" then return nil end
 	if link.pane == nil then return { handled = true } end
 	local origin = find_pane(cx, link.pane)
+	if route == "sidebar-follow" then
+		if origin == nil or origin.block ~= KIND then return { handled = true } end
+		local value = string.match(q or "", "^value=(%a+)$")
+		if value == "on" or value == "off" then sidebar.set_follow(value == "on") end
+		local enabled = sidebar.follow_enabled()
+		if enabled then sidebar.refresh(cx) end
+		cx.session:event(link.pane, {
+			ev = "action", id = "main", act = "sidebar-follow-state",
+			value = tern.json.encode({ follow = enabled }),
+		})
+		return { handled = true }
+	end
 	if route == "shortcuts" or route == "keyboard" or route == "keyconfig" then
 		if origin == nil or origin.block ~= KIND or cx.session:focused() ~= link.pane then
 			return { handled = true }

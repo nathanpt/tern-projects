@@ -1981,6 +1981,7 @@ local function watch_shortcuts(s: any)
 	local function tick()
 		if not live(s) or s.mode ~= "settings" or s.shortcut_watch ~= generation then return end
 		s.cx:open("tern-projects://shortcuts?")
+		s.cx:open("tern-projects://sidebar-follow?")
 		tern.timer(1000, tick)
 	end
 	tick()
@@ -2009,7 +2010,7 @@ end
 
 -- Actions ------------------------------------------------------------------------------------
 
-local SETTINGS = {"default", "custom-commands", "icons", "resume-placement", "archived", "ignored", "refresh", "update-auto", "update-auto-install", "update-check", "update-install", "update-copy", "shortcut-projects", "shortcut-search", "shortcut-settings", "shortcut-new-chat", "shortcut-new-chat-with", "shortcut-open-chats", "shortcut-next-open-chat", "shortcut-prev-open-chat", "keyboard", "keyconfig"}
+local SETTINGS = {"default", "custom-commands", "sidebar-follow", "icons", "resume-placement", "archived", "ignored", "refresh", "update-auto", "update-auto-install", "update-check", "update-install", "update-copy", "shortcut-projects", "shortcut-search", "shortcut-settings", "shortcut-new-chat", "shortcut-new-chat-with", "shortcut-open-chats", "shortcut-next-open-chat", "shortcut-prev-open-chat", "keyboard", "keyconfig"}
 local function update_busy(snapshot: any): boolean
 	return snapshot.status == "checking" or snapshot.status == "installing"
 end
@@ -2580,6 +2581,14 @@ action = function(s: any, act: string, value: string?)
 		end
 		return
 	end
+	if act == "sidebar-follow" then
+		s.settings_focus = "sidebar-follow"
+		local next_follow = if value == "on" then true elseif value == "off" then false else not (s.sidebar_follow ~= false)
+		s.sidebar_follow = next_follow
+		s.cx:open("tern-projects://sidebar-follow?value=" .. (if next_follow then "on" else "off"))
+		s.cx:render()
+		return
+	end
 	if s.busy then return end
 	if act == "editor" then local a, v = string.match(fmt.unpct(value or ""), "^([^=]+)=(.*)$"); editor_intent(s, a or fmt.unpct(value or ""), v); return end
 	if act == "mode" then change_mode(s, value or "projects")
@@ -2686,6 +2695,7 @@ local function settings_key(s: any, k: Key): boolean
 	end
 	local f = s.settings_focus
 	if f == "icons" and (name == "left" or name == "right") then action(s, "icon-style", if name == "left" then "color" else "monochrome"); return true end
+	if f == "sidebar-follow" and (name == "left" or name == "right") then action(s, "sidebar-follow", if name == "left" then "on" else "off"); return true end
 	if f == "update-auto" and (name == "left" or name == "right") then action(s, "update-auto", if name == "left" then "on" else "off"); return true end
 	if f == "update-auto-install" and (name == "left" or name == "right") then action(s, "update-auto-install", if name == "left" then "on" else "off"); return true end
 	if (name == "enter" or name == "space") and f then
@@ -2693,6 +2703,7 @@ local function settings_key(s: any, k: Key): boolean
 		elseif f == "custom-commands" then action(s, "custom-commands", nil)
 		elseif PLACEMENT_KEYS[f] then action(s, f, nil)
 		elseif f == "icons" then action(s, "icon-style", nil)
+		elseif f == "sidebar-follow" then action(s, "sidebar-follow", nil)
 		elseif f == "archived" then action(s, "archived", nil)
 		elseif f == "ignored" then action(s, "ignored", nil)
 		elseif f == "refresh" then refresh(s)
@@ -3130,6 +3141,7 @@ local function prs_description(s: any): string
 end
 local function settings_view(s: any): any
 	local f = s.settings_focus
+	local follow_value = if s.sidebar_follow ~= false then "on" else "off"
 	local default = s.settings.default_harness
 	local harness = if type(default) == "string" then harness_label(s, default) else "Ask every time"
 	local custom_list = custom_commands(s)
@@ -3189,6 +3201,12 @@ local function settings_view(s: any): any
 				if #custom_list > 0 then fmt.plural(#custom_list, "command") .. " available in New chat with… and Default harness."
 				else "Add named commands like omp-astra. They appear in New chat with… and can be the default.",
 				c.button(if #custom_list > 0 then "Manage" else "Add…", "custom-commands", {size = "sm", icon = "plus", focused = f == "custom-commands"})),
+		}),
+		ui.el("div", {class = "tp-sec-t", text = "Sidebar"}),
+		ui.el("div", {class = "tp-card"}, {
+			setting_row("sidebar-follow", f == "sidebar-follow", "Sidebar in every tab",
+				"Follow the shown tab across tabs and sessions. Off keeps the sidebar in its tab.",
+				c.seg({{id = "on", label = "On"}, {id = "off", label = "Off"}}, follow_value, "sidebar-follow", {size = "sm", focused = if f == "sidebar-follow" then follow_value else nil})),
 		}),
 		ui.el("div", {class = "tp-sec-t", text = "Appearance"}),
 		ui.el("div", {class = "tp-card"}, {
@@ -3607,6 +3625,14 @@ local panel: BlockDef<any> = {
 				s.shortcut_bindings = data.bindings
 				s.shortcut_error = data.error
 				cx:render()
+			end
+			return
+		end
+		if name == "action" and ev.act == "sidebar-follow-state" then
+			local ok, data = pcall(tern.json.decode, ev.value or "")
+			if ok and type(data) == "table" and type(data.follow) == "boolean" and s.sidebar_follow ~= data.follow then
+				s.sidebar_follow = data.follow
+				if s.mode == "settings" then cx:render() end
 			end
 			return
 		end

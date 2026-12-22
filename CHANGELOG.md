@@ -2,6 +2,11 @@
 
  All notable changes to `tern-projects` will be documented in this file.
 
+## [0.2.27] — 2026-12-22
+
+### Added
+- **Sidebar in every tab setting**: **Projects Settings → Sidebar → Sidebar in every tab** (On by default). Off keeps the Projects panel in its own tab — switching tabs or sessions, or starting a new chat in another session, no longer carries the sidebar with you. Toggle/show still opens or brings the sidebar to the shown tab.
+
 ## [0.2.26] — 2026-12-22
 
 ### Changed

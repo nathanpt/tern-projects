@@ -9,6 +9,7 @@ local SHARE_KEY = "sidebar-share:v1"
 local WIDTH_KEY = "sidebar-width:v1"
 local TOTAL_KEY = "sidebar-total-cols:v1"
 local COLS_PREFIX = "sidebar-cols:v1:"
+local FOLLOW_KEY = "sidebar-follow:v1"
 local DEFAULT_SHARE = 0.22
 local DEFAULT_COLS = 64
 local MIN_COLS, MAX_COLS = 28, 72
@@ -28,6 +29,11 @@ local function read_open(): boolean
 end
 local function write_open(open: boolean)
 	pcall(tern.kv.set, OPEN_KEY, { open = open })
+end
+local function read_follow(): boolean
+	local ok, value = pcall(tern.kv.get, FOLLOW_KEY)
+	if ok and type(value) == "boolean" then return value end
+	return true
 end
 local function read_saved_share(): number?
 	local ok, value = pcall(tern.kv.get, SHARE_KEY)
@@ -345,6 +351,8 @@ follow = function(cx: any)
 		return
 	end
 	local from = cx.session:tab_of(panel)
+	-- Following off: leave the panel in its own tab wherever the user goes.
+	if not read_follow() and from ~= tab then return end
 	if from == nil then
 		-- Parked or floating: bring it back into the tab.
 		pin(cx, tab, panel)
@@ -482,6 +490,18 @@ function M.toggle(cx: any, mode: string, cwd: string?)
 		return
 	end
 	show(cx, mode, cwd)
+end
+
+function M.follow_enabled(): boolean
+	return read_follow()
+end
+
+function M.set_follow(enabled: boolean)
+	pcall(tern.kv.set, FOLLOW_KEY, enabled)
+end
+
+function M.refresh(cx: any)
+	follow(cx)
 end
 
 function M.focus(cx: any): boolean
