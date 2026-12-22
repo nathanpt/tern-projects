@@ -697,7 +697,6 @@ local function follow_cwd(s: any, cwd: any): boolean
 	return true
 end
 local PLACEMENT_KEYS = {
-	["new-chat-placement"] = "new-chat-placement:v1",
 	["resume-placement"] = "resume-placement:v1",
 }
 type ChatPlacement = chat_launch.Placement | "window"
@@ -719,14 +718,14 @@ local function chat_placement(kind: string): ChatPlacement
 	end
 	return "tab"
 end
-local function open_chat(s: any, cwd: string, command: string, resuming: boolean)
+local function open_chat(s: any, cwd: string, command: string, resuming: boolean, session_name: string?)
 	if not live(s) then return end
 	if cwd == "" or string.find(cwd, "[%z\r\n]") or string.find(command, "[%z\r\n]") then
 		toast(s, "error", "Invalid chat launch", "The working directory or command is missing or invalid.")
 		return
 	end
 	clear_launch_claim(s)
-	local placement = chat_placement(if resuming then "resume-placement" else "new-chat-placement")
+	local placement = if resuming then chat_placement("resume-placement") else "tab"
 	local function open_in_window()
 		if not live(s) then return end
 		-- A CLI attempt may have timed out; authorize the window with a fresh lifetime.
@@ -748,7 +747,7 @@ local function open_chat(s: any, cwd: string, command: string, resuming: boolean
 		if not opened then clear_launch_claim(s); s.error = "Cannot open chat launch: " .. tostring(failure); s.cx:render() end
 	end
 	if placement == "window" then open_in_window()
-	else chat_launch.open(s.cx.pane, cwd, command, placement, resuming, function() return live(s) end, open_in_window) end
+	else chat_launch.open(s.cx.pane, cwd, command, placement, resuming, function() return live(s) end, open_in_window, session_name) end
 end
 -- A custom OMP wrapper (for example `omp-astra`) selected as the default also
 -- resumes OMP chats, so wrapper overlays and profiles are not silently dropped.
@@ -1566,7 +1565,9 @@ local function launch_route(s: any, plan: any)
 	if not live(s) then return end
 	if type(plan.cwd) ~= "string" or type(plan.command) ~= "string" then s.error = "The launch plan was incomplete."; return end
 	s.picker = nil; s.confirm = nil; s.pending_plan = nil
-	open_chat(s, plan.cwd, plan.command, false)
+	local target = s.launch_target
+	local session_name = if type(target) == "table" and type(target.label) == "string" then target.label else nil
+	open_chat(s, plan.cwd, plan.command, false, session_name)
 end
 launch_plan = function(s: any, harness: string, from_default: boolean)
 	local target = s.launch_target
@@ -2008,7 +2009,7 @@ end
 
 -- Actions ------------------------------------------------------------------------------------
 
-local SETTINGS = {"default", "custom-commands", "new-chat-placement", "icons", "resume-placement", "archived", "ignored", "refresh", "update-auto", "update-auto-install", "update-check", "update-install", "update-copy", "shortcut-projects", "shortcut-search", "shortcut-settings", "shortcut-new-chat", "shortcut-new-chat-with", "shortcut-open-chats", "shortcut-next-open-chat", "shortcut-prev-open-chat", "keyboard", "keyconfig"}
+local SETTINGS = {"default", "custom-commands", "icons", "resume-placement", "archived", "ignored", "refresh", "update-auto", "update-auto-install", "update-check", "update-install", "update-copy", "shortcut-projects", "shortcut-search", "shortcut-settings", "shortcut-new-chat", "shortcut-new-chat-with", "shortcut-open-chats", "shortcut-next-open-chat", "shortcut-prev-open-chat", "keyboard", "keyconfig"}
 local function update_busy(snapshot: any): boolean
 	return snapshot.status == "checking" or snapshot.status == "installing"
 end
@@ -2624,7 +2625,7 @@ action = function(s: any, act: string, value: string?)
 	elseif PLACEMENT_KEYS[act] then
 		s.settings_focus = act
 		local placement = chat_placement(act)
-		open_picker(s, {kind = act, title = if act == "resume-placement" then "Resume chats in" else "Open new chats in", state = "ready", items = PLACEMENT_ITEMS, current = {placement}, selected = placement,
+		open_picker(s, {kind = act, title = "Resume chats in", state = "ready", items = PLACEMENT_ITEMS, current = {placement}, selected = placement,
 			actions = {{id = "close", label = "Cancel", keys = {"esc"}}, {id = "choose", label = "Select", keys = {"enter"}, primary = true}}})
 	elseif act == "icon-style" then
 		s.settings_focus = "icons"
@@ -3188,8 +3189,6 @@ local function settings_view(s: any): any
 				if #custom_list > 0 then fmt.plural(#custom_list, "command") .. " available in New chat with… and Default harness."
 				else "Add named commands like omp-astra. They appear in New chat with… and can be the default.",
 				c.button(if #custom_list > 0 then "Manage" else "Add…", "custom-commands", {size = "sm", icon = "plus", focused = f == "custom-commands"})),
-			setting_row("new-chat-placement", f == "new-chat-placement", "Open new chats in", "Used by New chat and New chat with…",
-				c.button(PLACEMENT_LABELS[chat_placement("new-chat-placement")], "new-chat-placement", {size = "sm", trailing = "chev", focused = f == "new-chat-placement"})),
 		}),
 		ui.el("div", {class = "tp-sec-t", text = "Appearance"}),
 		ui.el("div", {class = "tp-card"}, {

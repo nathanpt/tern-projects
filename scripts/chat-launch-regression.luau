@@ -127,36 +127,50 @@ terminal.reply(1, "")
 terminal.receive()
 assert(terminal.tabs == 1 and terminal.tab_opts.cwd == "/project" and terminal.tab_opts.command == nil, "Terminal fallback opens a default shell tab in the requested directory")
 
-for _, direction in {"right", "down"} do
+for _, stale in {"right", "down", "window"} do
 	local fresh = fixture()
-	fresh.choose_new(direction)
+	fresh.choose_new(stale)
 	fresh.start()
 	fresh.reply(0, {sessions = {{id = 7, tabs = {
 		{blocks = {{id = 99, program = "shell"}}},
 		{blocks = {{id = 42, program = "tern-projects.panel"}, {id = 9, program = "shell"}}},
 	}}}})
 	local argv = fresh.argv()
-	assert(argv[2] == "split" and argv[3] == "7/9" and argv[4] == direction and argv[8] == "/project" and argv[11] == "codex", "New chat splits the work pane in the chosen direction without resume processing")
-	fresh.choose_new("tab")
-	fresh.panes = {{pane = 99, tab = 2}, {pane = 42, block = "tern-projects.panel", tab = 1}, {pane = 9, tab = 1}}
-	fresh.reply(1, "")
-	fresh.receive()
-	assert(fresh.tabs == 0 and #fresh.splits == 1 and fresh.splits[1].target == 9 and fresh.splits[1].dir == direction, "Local fallback preserves the requested direction and origin tab")
+	assert(argv[2] == "new" and argv[3] == "tab" and argv[4] == "7" and argv[8] == "/project" and argv[11] == "codex", "New chat always opens a new tab and ignores a stale new-chat placement")
+	fresh.reply(0, {block = 70})
+	assert(#fresh.links == 0, "A new chat launch never falls back to the desktop window")
 end
 
-local new_window = fixture()
-new_window.choose_new("window")
-new_window.start()
-assert(#new_window.pending == 0, "New window must not launch from the session daemon")
-new_window.focused = 99
-new_window.receive()
-assert(#new_window.pending == 0, "An unfocused Projects panel cannot open a new window")
-new_window.focused = 42
-new_window.receive()
-local request = new_window.pending[1]
-assert(#new_window.pending == 1 and request.argv[2] == "-e" and request.argv[3] == "codex" and request.opts.cwd == "/project", "The desktop window launches one Tern window running the chat in its project directory")
-new_window.receive()
-assert(#new_window.pending == 1 and new_window.tabs == 0 and #new_window.splits == 0, "New window must not open another pane or accept replay")
+local named = fixture()
+named.state.launch_target = {label = "finlab", cwd = "/project", folders = 1}
+named.start()
+named.reply(0, {sessions = {
+	{id = 7, name = "admin", shown = true, tabs = {{blocks = {{id = 42, program = "tern-projects.panel"}}}}},
+	{id = 8, name = "finlab", shown = false, tabs = {{blocks = {{id = 99, program = "shell"}}}}},
+}})
+local named_argv = named.argv()
+assert(named_argv[2] == "new" and named_argv[3] == "tab" and named_argv[4] == "8", "New chat opens the tab in an existing session named after the project")
+named.reply(0, {block = 70})
+assert(named.argv()[2] == "focus" and named.argv()[3] == "8/70", "A named-session launch focuses its new tab")
+
+local current_named = fixture()
+current_named.state.launch_target = {label = "finlab", cwd = "/project", folders = 1}
+current_named.start()
+current_named.reply(0, {sessions = {
+	{id = 7, name = "finlab", shown = true, tabs = {{blocks = {{id = 42, program = "tern-projects.panel"}}}}},
+	{id = 8, name = "finlab", shown = false, tabs = {{blocks = {{id = 99, program = "shell"}}}}},
+}})
+assert(current_named.argv()[4] == "7", "New chat prefers the current session when its name matches the project")
+
+local new_session = fixture()
+new_session.state.launch_target = {label = "finlab", cwd = "/project", folders = 1}
+new_session.start()
+new_session.reply(0, {sessions = {{id = 7, name = "admin", shown = true, tabs = {{blocks = {{id = 42, program = "tern-projects.panel"}}}}}}})
+local session_argv = new_session.argv()
+assert(session_argv[2] == "new" and session_argv[3] == "session" and session_argv[4] == "finlab", "New chat creates a session named after the project when none exists")
+assert(session_argv[6] == "" and session_argv[8] == "/project" and session_argv[11] == "codex", "The new session starts with the chat in the project folder")
+new_session.reply(0, {block = 71})
+assert(new_session.argv()[2] == "focus" and new_session.argv()[3] == "71", "A new named session focuses its first chat")
 
 local function resolve_resume(f)
 	f.resume()
@@ -223,4 +237,4 @@ for _, sibling in {false, true} do
 	assert(placed.opts.cwd == "/work" and placed.opts.command == 'tern acp codex --resume "my session"', "Resume fallback keeps cwd and resolves the window ACP preference")
 end
 
-print("Chat launch regressions passed: fallback authorization, four Resume placements and four New chat placements")
+print("Chat launch regressions passed: fallback authorization, Resume placements, and project-named New chat tabs")

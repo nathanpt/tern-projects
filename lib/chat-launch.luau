@@ -6,7 +6,7 @@ local launch = {}
 
 export type Placement = "tab" | "right" | "down"
 
-function launch.open(pane: number, cwd: string, command: string, placement: Placement, resuming: boolean, alive: () -> boolean, fallback: () -> ())
+function launch.open(pane: number, cwd: string, command: string, placement: Placement, resuming: boolean, alive: () -> boolean, fallback: () -> (), session_name: string?)
 	local bin = updates.tern_executable()
 	local function run(argv: {string}, cb: (any) -> ())
 		local finished = false
@@ -56,6 +56,30 @@ function launch.open(pane: number, cwd: string, command: string, placement: Plac
 			create(window, session, target, cmd)
 		end)
 	end
+	local function named_session(sessions: any, name: string): any?
+		local wanted = string.lower(name)
+		local found = nil
+		for _, session in sessions do
+			if type(session) == "table" and type(session.name) == "string" and string.lower(session.name) == wanted then
+				if session.shown == true then return session end
+				found = found or session
+			end
+		end
+		return found
+	end
+	local function create_session(window: string, name: string)
+		if not alive() then return end
+		local argv = {bin, "new", "session", name, "--window", window, "--cwd", cwd, "--json"}
+		if command ~= "" then
+			table.insert(argv, "--")
+			table.insert(argv, command)
+		end
+		run(argv, function(result)
+			local ok, created = pcall(tern.json.decode, result.stdout)
+			if not ok or type(created) ~= "table" or type(created.block) ~= "number" then return end
+			pcall(tern.process.run, {bin, "focus", string.format("%.0f", created.block), "--window", window}, {timeout_ms = 5000}, function() end)
+		end)
+	end
 	local function locate(layout: any, window: string): boolean
 		if type(layout) ~= "table" or type(layout.sessions) ~= "table" then return false end
 		for _, session in layout.sessions do
@@ -71,6 +95,15 @@ function launch.open(pane: number, cwd: string, command: string, placement: Plac
 									break
 								end
 							end
+						end
+						if not resuming and placement == "tab" and type(session_name) == "string" and session_name ~= "" and string.sub(session_name, 1, 1) ~= "-" then
+							local named = named_session(layout.sessions, session_name)
+							if named ~= nil then
+								with_settings(window, named.id, target)
+							else
+								create_session(window, session_name)
+							end
+							return true
 						end
 						with_settings(window, session.id, target)
 						return true

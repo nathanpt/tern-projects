@@ -2,6 +2,11 @@
 
  All notable changes to `tern-projects` will be documented in this file.
 
+## [0.2.26] — 2026-12-22
+
+### Changed
+- **New chat opens a tab in the project's session**: **New chat** and **New chat with…** always open a new tab — never a split or window — in the session named after the project: the current or an existing session of that name, otherwise a new session created with the chat as its first tab. The "Open new chats in" setting is gone; **Resume chats** keeps its placement setting.
+
 ## [0.2.25] — 2026-12-22
 
 ### Fixed
