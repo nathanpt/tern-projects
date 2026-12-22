@@ -3466,6 +3466,10 @@ local panel: BlockDef<any> = {
 	resize = function(s, cols, _rows, cx)
 		s.cols = cols
 		pcall(tern.kv.set, SIDEBAR_COLS_KEY .. tostring(cx.pane), cols)
+		if type(cols) == "number" and cols > 0 and s.reported_cols ~= cols then
+			s.reported_cols = cols
+			pcall(function() cx:open("tern-projects://sidebar-cols?pane=" .. tostring(cx.pane) .. "&cols=" .. tostring(math.floor(cols + 0.5))) end)
+		end
 	end,
 	title = function(s) return if s.mode == "projects" then "Projects" elseif s.mode == "search" then "Projects · Search" elseif s.mode == "workspaces" then "Projects · Workspaces" else "Projects · Settings" end,
 	view = function(s, cx)

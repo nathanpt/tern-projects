@@ -102,6 +102,11 @@ check(opened == 70 and #split_calls == 1 and split_calls[1].target == 1, "show o
 check(split_calls[1].launch.block == "tern-projects.panel", "the new host's panel is a Projects block on that host")
 check(#moved_tabs == 1 and #moves == 1, "show on another host never touches the other host's panel")
 
+-- The block reports its real width; the window stores it and can size to it.
+check(sidebar.report_cols(cx, 99, 64) == true, "report_cols stores the reported width in window KV")
+check(kv["sidebar-cols:v1:99"] == 64, "reported width lives in window KV for remote hosts")
+check(sidebar.report_cols(cx, 99, 64) == false, "an unchanged width is not reported again")
+
 print("Sidebar follow toggle: " .. tostring(assertions) .. " assertions passed (no window or model)")
 '''
     with tempfile.TemporaryDirectory(prefix="tern-sidebar-follow-") as temp:

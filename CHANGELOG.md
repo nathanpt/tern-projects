@@ -2,6 +2,12 @@
 
  All notable changes to `tern-projects` will be documented in this file.
 
+## [0.2.29] — 2026-12-22
+
+### Fixed
+- **"Sidebar in every tab" would not turn off**: the window route pattern only accepted letters, so `tern-projects://sidebar-follow?...` (hyphenated) never matched and the setting stayed on. Route names now allow hyphens.
+- **Sidebar width changing on tab switches**: the panel block reports its real column width to the window (`tern-projects://sidebar-cols?pane=…&cols=…`), so the remembered column width is applied on a remote host too (block KV and window KV are different machines). The width only changes when you drag the divider.
+
 ## [0.2.28] — 2026-12-22
 
 ### Fixed

@@ -230,8 +230,8 @@ end
 
 -- Host-generated commands must execute only on the originating local window.
 tern.route.link(function(link: any, cx: SessionContext)
-	local route, q = string.match(link.url, "^tern%-projects://([a-z]+)%?(.*)$")
-	if route ~= "launch" and route ~= "shortcuts" and route ~= "keyboard" and route ~= "keyconfig" and route ~= "sidebar-follow" then return nil end
+	local route, q = string.match(link.url, "^tern%-projects://([a-z%-]+)%?(.*)$")
+	if route ~= "launch" and route ~= "shortcuts" and route ~= "keyboard" and route ~= "keyconfig" and route ~= "sidebar-follow" and route ~= "sidebar-cols" then return nil end
 	if link.pane == nil then return { handled = true } end
 	local origin = find_pane(cx, link.pane)
 	if route == "sidebar-follow" then
@@ -244,6 +244,15 @@ tern.route.link(function(link: any, cx: SessionContext)
 			ev = "action", id = "main", act = "sidebar-follow-state",
 			value = tern.json.encode({ follow = enabled }),
 		})
+		return { handled = true }
+	end
+	if route == "sidebar-cols" then
+		if origin == nil or origin.block ~= KIND then return { handled = true } end
+		local pane = tonumber(string.match(q or "", "pane=(%d+)"))
+		local cols = tonumber(string.match(q or "", "cols=(%d+)"))
+		if pane ~= nil and pane == link.pane and cols ~= nil and cols > 0 and cols <= 400 then
+			sidebar.report_cols(cx, pane, cols)
+		end
 		return { handled = true }
 	end
 	if route == "shortcuts" or route == "keyboard" or route == "keyconfig" then

@@ -541,6 +541,17 @@ function M.refresh(cx: any)
 	follow(cx)
 end
 
+-- The panel block reports its real width from the other side of a remote
+-- host (the window's KV is this machine's, the block's is the host's). Kept
+-- in window KV so width sizing works there as it does locally.
+function M.report_cols(cx: any, pane: number, cols: number): boolean
+	local value = math.floor(cols + 0.5)
+	if value <= 0 or panel_cols(pane) == value then return false end
+	pcall(tern.kv.set, COLS_PREFIX .. tostring(pane), value)
+	if cx ~= nil then follow(cx) end
+	return true
+end
+
 function M.focus(cx: any): boolean
 	local tab = shown_tab(cx)
 	local host = host_of_tab(cx, tab)
