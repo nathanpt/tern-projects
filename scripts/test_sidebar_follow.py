@@ -43,11 +43,22 @@ local panes = {
 	{ pane = 2, kind = "terminal", tab = 7, cwd = "/sidebar" },
 	{ pane = 1, kind = "terminal", tab = 8, cwd = "/shown" },
 }
+local tabs = {
+	{ id = 7, session = 1 },
+	{ id = 8, session = 1 },
+}
+local sessions = {
+	{ id = 1, host = "dev2" },
+	{ id = 2, host = "NPC1" },
+}
 local focused = 1
+local split_calls = {}
 local cx = {
 	pane = 1,
+	sessions = { list = function() return sessions end },
 	session = {
 		panes = function() return panes end,
+		tabs = function() return tabs end,
 		focused = function() return focused end,
 		tab_of = function(_, pane)
 			for _, p in panes do if p.pane == pane then return p.tab end end
@@ -60,7 +71,7 @@ local cx = {
 		move_to_tab = function(_, pane, tab) table.insert(moved_tabs, { pane = pane, tab = tab }); return true end,
 		move = function(_, pane, target, dir) table.insert(moves, { pane = pane, target = target, dir = dir }); return true end,
 		unpark = function() return true end,
-		split = function() return 70 end,
+		split = function(_, target, dir, launch) table.insert(split_calls, { target = target, dir = dir, launch = launch }); return 70 end,
 		close = function() end,
 		focus = function() end,
 		resize = function() return false end,
@@ -79,6 +90,17 @@ sidebar.refresh(cx)
 check(#moved_tabs == 1 and moved_tabs[1].pane == 99 and moved_tabs[1].tab == 8, "follow on moves the panel to the shown tab")
 check(#moves == 1 and moves[1].pane == 99 and moves[1].target == 1, "follow on pins the panel left of the shown tab's first pane")
 check(kv["sidebar-follow:v1"] == true, "follow state is kept in plugin KV")
+
+-- Another host: a panel of another host is never moved into this host's tab.
+tabs[2].session = 2 -- the shown tab now belongs to host NPC1
+sidebar.refresh(cx)
+check(#moved_tabs == 1 and #moves == 1, "follow must not move a panel into another host's tab")
+
+-- Show on another host opens that host's own panel instead of moving the old one.
+local opened = sidebar.show(cx, "projects", "/local")
+check(opened == 70 and #split_calls == 1 and split_calls[1].target == 1, "show on another host splits a new panel on that host's tab")
+check(split_calls[1].launch.block == "tern-projects.panel", "the new host's panel is a Projects block on that host")
+check(#moved_tabs == 1 and #moves == 1, "show on another host never touches the other host's panel")
 
 print("Sidebar follow toggle: " .. tostring(assertions) .. " assertions passed (no window or model)")
 '''

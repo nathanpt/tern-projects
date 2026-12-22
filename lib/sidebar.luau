@@ -168,28 +168,60 @@ local function remember_width(cx: any, pane: number)
 		write_share(share)
 	end
 end
-local function find_panel(cx: any): number?
+-- A window can hold sessions of several hosts (local and remote). Panes and
+-- tabs carry the host, and moving a pane to another host is refused by Tern.
+-- The sidebar never touches a panel of another host: each host has its own.
+local function host_of_tab(cx: any, tab: number?): string?
+	if tab == nil then return nil end
+	local ok_tabs, tabs = pcall(function() return cx.session:tabs() end)
+	if not ok_tabs or type(tabs) ~= "table" then return nil end
+	local session_id = nil
+	for _, info in tabs do
+		if info.id == tab then
+			session_id = if type(info.session) == "table" then info.session.id else info.session
+			break
+		end
+	end
+	if session_id == nil then return nil end
+	local ok_list, list = pcall(function() return cx.sessions:list() end)
+	if not ok_list or type(list) ~= "table" then return nil end
+	for _, session in list do
+		if session.id == session_id then return session.host end
+	end
+	return nil
+end
+
+local function find_panel(cx: any, host: string?): number?
 	for _, p in cx.session:panes() do
-		if p.block == KIND then return p.pane end
+		if p.block == KIND then
+			if host == nil then return p.pane end
+			local tab = cx.session:tab_of(p.pane)
+			if tab ~= nil and host_of_tab(cx, tab) == host then return p.pane end
+		end
 	end
 	return nil
 end
 
 -- A plugin reload replaces the block type; panes from the old load show an
 -- error until they are reopened. Returns the live panel and whether it broke.
-local function panel_state(cx: any): (number?, boolean)
+local function panel_state(cx: any, host: string?): (number?, boolean)
 	for _, p in cx.session:panes() do
 		if p.block == KIND then
-			local broken = type(p.error) == "string" and p.error ~= ""
-			return p.pane, broken
+			if host == nil then
+				return p.pane, type(p.error) == "string" and p.error ~= ""
+			end
+			local tab = cx.session:tab_of(p.pane)
+			if tab ~= nil and host_of_tab(cx, tab) == host then
+				return p.pane, type(p.error) == "string" and p.error ~= ""
+			end
 		end
 	end
 	return nil, false
 end
 
 local checked_reload = false
-local function drop_broken(cx: any)
-	local pane, broken = panel_state(cx)
+local function drop_broken(cx: any, host: string?)
+	local pane, broken = panel_state(cx, host)
 	-- Once after this window VM loads (e.g. a plugin reload), a pane kept from
 	-- the previous load cannot render its block type; its content says so.
 	if pane ~= nil and not checked_reload then
@@ -198,7 +230,7 @@ local function drop_broken(cx: any)
 		if ok and type(read) == "table" and read.kind == "plugin" and type(read.text) == "string" and string.find(read.text, "no block type", 1, true) then
 			broken = true
 		end
-	elseif pane == nil then
+	elseif pane == nil and host == nil then
 		checked_reload = true
 	end
 	if pane ~= nil and broken then
@@ -232,6 +264,8 @@ local function pin(cx: any, tab: number, pane: number)
 	local layout = cx.session:layout(tab)
 	if not layout or layout.zoomed then return end
 	local from = cx.session:tab_of(pane)
+	local host = host_of_tab(cx, tab)
+	if host ~= nil and from ~= nil and host_of_tab(cx, from) ~= host then return end
 	local target = first_leaf(layout.root, pane)
 	if target == nil then return end -- the panel is alone in this tab
 	if from == tab and first_leaf(layout.root) == pane then
@@ -313,10 +347,11 @@ end
 -- Keep the panel in the shown tab while open; remove it while hidden.
 follow = function(cx: any)
 	if not cx then return end
-	drop_broken(cx)
 	local tab = shown_tab(cx)
 	if tab == nil then return end
-	local panel = find_panel(cx)
+	local host = host_of_tab(cx, tab)
+	drop_broken(cx, host)
+	local panel = find_panel(cx, host)
 	if not read_open() then
 		if panel ~= nil then
 			remember_width(cx, panel)
@@ -324,6 +359,8 @@ follow = function(cx: any)
 		end
 		return
 	end
+	-- A panel on another host is not ours to follow, close or count as closed.
+	if panel == nil and host ~= nil and find_panel(cx, nil) ~= nil then return end
 	-- A panel that vanished with its tab still open was closed by the user.
 	if panel == nil and last_panel_tab ~= nil then
 		local tab_open = false
@@ -428,12 +465,13 @@ end
 
 -- Show the panel in the shown tab, optionally switching its mode, and focus it.
 local function show(cx: any, mode: string?, cwd: string?): number?
-	drop_broken(cx)
-	write_open(true)
 	local tab = shown_tab(cx)
 	if tab == nil then return nil end
+	local host = host_of_tab(cx, tab)
+	drop_broken(cx, host)
+	write_open(true)
 	local focused = cx.session:focused()
-	local panel = find_panel(cx)
+	local panel = find_panel(cx, host)
 	if panel == nil then
 		panel = open_panel(cx, tab, mode or "projects", cwd or "")
 		if panel == nil then
@@ -464,8 +502,10 @@ end
 -- Hide the sidebar and give focus back to the pane it covered.
 function M.hide(cx: any)
 	write_open(false)
-	drop_broken(cx)
-	local panel = find_panel(cx)
+	local tab = shown_tab(cx)
+	local host = host_of_tab(cx, tab)
+	drop_broken(cx, host)
+	local panel = find_panel(cx, host)
 	if panel ~= nil then
 		remember_width(cx, panel)
 		close_panel(cx, panel)
@@ -473,21 +513,18 @@ function M.hide(cx: any)
 end
 
 function M.toggle(cx: any, mode: string, cwd: string?)
-	drop_broken(cx)
-	local panel = find_panel(cx)
+	local tab = shown_tab(cx)
+	local host = host_of_tab(cx, tab)
+	drop_broken(cx, host)
+	local panel = find_panel(cx, host)
 	if panel ~= nil then
 		local focused = cx.session:focused()
-		local tab = shown_tab(cx)
 		local here = tab ~= nil and cx.session:tab_of(panel) == tab
 		if here and (focused ~= panel or mode == "projects") then
 			-- Visible: hide it (same key again, or ⇧⌘B while it is not focused).
 			M.hide(cx)
 			return
 		end
-	end
-	if not read_open() or panel == nil then
-		show(cx, mode, cwd)
-		return
 	end
 	show(cx, mode, cwd)
 end
@@ -505,7 +542,9 @@ function M.refresh(cx: any)
 end
 
 function M.focus(cx: any): boolean
-	local panel = find_panel(cx)
+	local tab = shown_tab(cx)
+	local host = host_of_tab(cx, tab)
+	local panel = find_panel(cx, host)
 	if panel == nil then return false end
 	cx.layout:focus(panel)
 	return true

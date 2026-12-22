@@ -2,6 +2,11 @@
 
  All notable changes to `tern-projects` will be documented in this file.
 
+## [0.2.28] — 2026-12-22
+
+### Fixed
+- **"Panes can't move to another host" error**: a window can hold sessions of several hosts (local and remote). The sidebar now scopes its panel to the shown tab's host — follow leaves a panel of another host alone, pinning refuses a cross-host move, and toggling the sidebar on another host opens that host's own panel instead of moving the existing one.
+
 ## [0.2.27] — 2026-12-22
 
 ### Added
