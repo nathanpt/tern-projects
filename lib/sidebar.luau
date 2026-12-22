@@ -76,11 +76,6 @@ local function target_share(total: number): number
 	return math.clamp((cols :: number) / total, MIN_SHARE, MAX_SHARE)
 end
 
-local function local_host(cx: any): boolean
-	local ok, host = pcall(function() return cx.hosts:current() end)
-	return not ok or host == nil or host.kind == "local"
-end
-
 local function first_leaf(tree: any, skip: number?): number?
 	if not tree then return nil end
 	if tree.pane then return if tree.pane == skip then nil else tree.pane end
@@ -311,7 +306,7 @@ end
 
 -- Keep the panel in the shown tab while open; remove it while hidden.
 follow = function(cx: any)
-	if not cx or not local_host(cx) then return end
+	if not cx then return end
 	drop_broken(cx)
 	local tab = shown_tab(cx)
 	if tab == nil then return end
@@ -425,10 +420,6 @@ end
 
 -- Show the panel in the shown tab, optionally switching its mode, and focus it.
 local function show(cx: any, mode: string?, cwd: string?): number?
-	if not local_host(cx) then
-		cx:toast("error", "Local host required", "Switch to the local host.")
-		return nil
-	end
 	drop_broken(cx)
 	write_open(true)
 	local tab = shown_tab(cx)

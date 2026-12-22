@@ -12,7 +12,7 @@ Thank you for your interest in contributing to `tern-projects`!
 
 AI-assisted bug-fix PRs (not enhancement PRs!) must reference an issue. Reuse an existing issue or open one before the PR to discuss scope.
 
-Search the [existing issues](https://github.com/thegeneralist01/tern-projects/issues) before creating a new one. Link the issue in your PR description; use `Closes #123` when the PR fully resolves it, or `Refs #123` for related work.
+Search the [existing issues](https://github.com/nathanpt/tern-projects/issues) before creating a new one. Link the issue in your PR description; use `Closes #123` when the PR fully resolves it, or `Refs #123` for related work.
 
 ---
 
@@ -47,7 +47,7 @@ Keep instructions actionable. Put release history in `CHANGELOG.md` and detailed
 
 ```sh
 # Clone the repository
-git clone https://github.com/thegeneralist01/tern-projects.git
+git clone https://github.com/nathanpt/tern-projects.git
 cd tern-projects
 
 # Build the release Rust binary and copy to bin/tern-projects

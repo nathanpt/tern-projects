@@ -2,6 +2,12 @@
 
  All notable changes to `tern-projects` will be documented in this file.
 
+## [0.2.25] — 2026-12-22
+
+### Fixed
+- **Projects sidebar on remote Tern hosts**: the sidebar now opens and follows the shown tab when the window's current host is a remote Tern host, instead of refusing with "Local host required". Block panes opened this way run on the host whose session they belong to, so their index and library stay with that host's sessions.
+- **Fork update channel**: update checks and installation now target `github.com/nathanpt/tern-projects`.
+
 ## [0.2.24] — 2026-12-22
 
 ### Added

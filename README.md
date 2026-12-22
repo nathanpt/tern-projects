@@ -29,7 +29,7 @@ A native, keyboard-first command center for your AI coding life inside <a href="
 Run this inside Tern:
 
 ```sh
-tern plugin install github.com/thegeneralist01/tern-projects
+tern plugin install github.com/nathanpt/tern-projects
 ```
 
 Then press **`⇧⌘B`** (`Ctrl+Shift+B` on Windows/Linux) to show or hide the sidebar. Tern's preset owns `⇧⌘B` for browser picture-in-picture, so on first start Projects writes a one-time `shift+cmd+b` → `plugin.tern-projects.projects` binding to Tern's `settings.json` unless you already bound that chord — change it any time in **Tern Settings → Keyboard → Projects**.
@@ -46,7 +46,7 @@ Tern fetches the plugin and its background Rust engine builds automatically on f
 - Successful in-app updates show an **Updated!** toast with the installed version, including after the plugin reloads and when the Projects panel is closed. For a manual update:
 
 ```sh
-tern plugin install github.com/thegeneralist01/tern-projects --force
+tern plugin install github.com/nathanpt/tern-projects --force
 ```
 
 **Copy command** in Plugin updates copies that same command, including when a check or installation fails. Tern's installer replaces plugin files, not your project library or plugin data; the history index remains a rebuildable cache. Tern refuses to overwrite linked development checkouts, so update the linked checkout instead. The in-app installer refuses to run while permanent chat deletion is active, and deletion cannot start during installation.

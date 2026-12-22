@@ -27,8 +27,8 @@ type Cache = {
 	pending: Pending?,
 	completed_version: string?,
 }
-local COMMAND = "tern plugin install github.com/thegeneralist01/tern-projects --force"
-local ENDPOINT = "https://raw.githubusercontent.com/thegeneralist01/tern-projects/main/plugin.toml"
+local COMMAND = "tern plugin install github.com/nathanpt/tern-projects --force"
+local ENDPOINT = "https://raw.githubusercontent.com/nathanpt/tern-projects/main/plugin.toml"
 local KEY = "plugin-updates:v1"
 local CHECK_INTERVAL = 15 * 60
 local INSTALL_SECONDS = 120
@@ -292,7 +292,7 @@ local function start_install(target: string, is_auto: boolean)
 	end
 	local ok, spawn_error = pcall(function()
 		tern.process.run(
-			{ installer_executable(), "plugin", "install", "github.com/thegeneralist01/tern-projects", "--force" },
+			{ installer_executable(), "plugin", "install", "github.com/nathanpt/tern-projects", "--force" },
 			{ timeout_ms = INSTALL_SECONDS * 1000 }, function(result: any)
 			if finished then return end
 			if result.timed_out then finish("Installation timed out after 120 seconds."); return end
