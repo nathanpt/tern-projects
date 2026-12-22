@@ -2,6 +2,11 @@
 
  All notable changes to `tern-projects` will be documented in this file.
 
+## [0.2.30] — 2026-12-22
+
+### Fixed
+- **"Plugin Projects: process failed — Runtime error: plugin instance pane was unmounted"**: a plugin reload unmounts the block instance but Tern does not cancel its timers or process callbacks, and the old `live(s)` check still saw the reloaded pane. The block now implements the `unmount` hook (sets its state dead, drops the update subscription, cancels the launch flow) and `toast` no-ops once unmounted, so stale callbacks return instead of calling the dead block context.
+
 ## [0.2.29] — 2026-12-22
 
 ### Fixed

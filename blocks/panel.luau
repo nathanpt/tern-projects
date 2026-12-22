@@ -39,7 +39,7 @@ local function live(s: any): boolean
 	cancel_flow(s)
 	return false
 end
-local function toast(s: any, level: any, text: string, sub: string?) s.cx:toast(level, text, sub) end
+local function toast(s: any, level: any, text: string, sub: string?) if s.alive == false then return end; s.cx:toast(level, text, sub) end
 local function project_key(s: any, p: any): string
 	if s.view == "mine" then return "project:" .. tostring(p.id) end
 	local host = if type(p.host) == "string" and p.host ~= "" then p.host .. ":" else ""
@@ -3461,6 +3461,20 @@ local panel: BlockDef<any> = {
 		return s
 	end,
 	save = function(s) return {mode = s.mode, view = s.view, query = s.query.text, scope = s.scope, sort = s.sort, recents = s.recent_filter, ctx_cwd = s.ctx_cwd} end,
+	-- A plugin reload unmounts the block instance but neither timers nor process
+	-- callbacks are cancelled. live(s) only checks the pane, which a reload
+	-- replaces with a new instance, so mark the state dead here: stale callbacks
+	-- then return early instead of calling an unmounted cx ("plugin pane
+	-- instance was unmounted").
+	unmount = function(s)
+		s.alive = false
+		if s.update_unsubscribe then
+			local unsubscribe = s.update_unsubscribe
+			s.update_unsubscribe = nil
+			pcall(unsubscribe)
+		end
+		cancel_flow(s)
+	end,
 	-- Width-dependent layout (row previews, icon-only controls) must follow pane resizes.
 	-- The window reads the reported width to keep the sidebar at its remembered column width.
 	resize = function(s, cols, _rows, cx)
